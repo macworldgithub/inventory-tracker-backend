@@ -13,62 +13,68 @@ export interface SeedRooftop {
   websiteUrl: string;
 }
 
+/**
+ * Canonical Booran Motor Group rooftop definitions.
+ * Derived from data_csv filenames (branchCode prefix: 01, 20, 40, 90).
+ * All three Hyundai dealerships + Berwick share cluster-hyundai-metro.
+ * Cheltenham is its own multi-franchise cluster.
+ */
 export const SEED_ROOFTOPS: SeedRooftop[] = [
   {
-    rooftopId: 'booran-hyundai-berwick',
-    name: 'Booran Hyundai Berwick',
-    location: 'Berwick, VIC',
-    franchise: 'Hyundai',
-    clusterId: 'cluster-hyundai-metro',
-    clusterName: 'Booran Hyundai Metro Cluster',
-    pentanaBranchCodes: ['BWHY'],
-    generalManager: 'Liam O\'Connor',
-    dealerPrincipal: 'David Booran',
+    rooftopId: 'boorancheltenham',
+    name: 'Booran Cheltenham',
+    location: 'Cheltenham, VIC',
+    franchise: 'Multi-Franchise',
+    clusterId: 'cluster-cheltenham',
+    clusterName: 'Booran Cheltenham Cluster',
+    pentanaBranchCodes: ['01', 'CHELT', 'CHELTI', 'CHELTH', 'SOCH', 'YYARD', 'IYARD', 'KYARD', 'SYARD', 'TRANSIT', 'DUE', 'SKODA', 'HYARD'],
+    generalManager: 'Brett Harrison',
+    dealerPrincipal: 'Paul Booran',
     dailyHoldingCostRate: 0.0003,
     pentanaSourceSystem: 'eraPower',
-    websiteUrl: 'https://www.booranhyundaiberwick.com.au'
+    websiteUrl: 'https://www.boorancheltenham.com.au',
   },
   {
-    rooftopId: 'booran-hyundai-cranbourne',
-    name: 'Booran Hyundai Cranbourne',
+    rooftopId: 'cranbournehyundai',
+    name: 'Cranbourne Hyundai',
     location: 'Cranbourne, VIC',
     franchise: 'Hyundai',
     clusterId: 'cluster-hyundai-metro',
     clusterName: 'Booran Hyundai Metro Cluster',
-    pentanaBranchCodes: ['CRAN', 'CRANHOL', 'CYCRANHOL'],
+    pentanaBranchCodes: ['20', 'CRANHOL', 'CRAN', 'CYCRANHOL', 'CRCH', 'CYDB'],
     generalManager: 'Sarah Jenkins',
     dealerPrincipal: 'David Booran',
     dailyHoldingCostRate: 0.0003,
     pentanaSourceSystem: 'eraPower',
-    websiteUrl: 'https://www.booranhyundaicranbourne.com.au'
+    websiteUrl: 'https://www.cranbournehyundai.com.au',
   },
   {
-    rooftopId: 'booran-hyundai-south-morang',
-    name: 'Booran Hyundai South Morang',
+    rooftopId: 'southmoranghyundai',
+    name: 'South Morang Hyundai',
     location: 'South Morang, VIC',
     franchise: 'Hyundai',
     clusterId: 'cluster-hyundai-metro',
     clusterName: 'Booran Hyundai Metro Cluster',
-    pentanaBranchCodes: ['MILLPK'],
+    pentanaBranchCodes: ['40', 'MILLPK', 'SMORAN'],
     generalManager: 'Nathan Cole',
     dealerPrincipal: 'David Booran',
     dailyHoldingCostRate: 0.0003,
     pentanaSourceSystem: 'EraNet',
-    websiteUrl: 'https://www.booranhyundaisouthmorang.com.au'
+    websiteUrl: 'https://www.southmoranghyundai.com.au',
   },
   {
-    rooftopId: 'booran-kia-cheltenham',
-    name: 'Booran Kia Cheltenham',
-    location: 'Cheltenham, VIC',
-    franchise: 'Kia',
-    clusterId: 'cluster-bayside-kia',
-    clusterName: 'Booran Bayside Kia Cluster',
-    pentanaBranchCodes: ['CHELT', 'CHELTH', 'KYARD', 'YYARD'],
-    generalManager: 'Brett Harrison',
-    dealerPrincipal: 'Paul Booran',
-    dailyHoldingCostRate: 0.00032,
+    rooftopId: 'berwickmg',
+    name: 'Berwick MG Hyundai',
+    location: 'Berwick, VIC',
+    franchise: 'MG / Hyundai',
+    clusterId: 'cluster-hyundai-metro',
+    clusterName: 'Booran Hyundai Metro Cluster',
+    pentanaBranchCodes: ['90', 'BWHY', 'BWMG', 'BWCY', 'HYDB', 'HYDC', 'MGDB', 'MGCRANHOL'],
+    generalManager: "Liam O'Connor",
+    dealerPrincipal: 'David Booran',
+    dailyHoldingCostRate: 0.0003,
     pentanaSourceSystem: 'eraPower',
-    websiteUrl: 'https://www.boorankiacheltenham.com.au'
+    websiteUrl: 'https://www.berwickmg.com.au',
   },
 ];
 
@@ -79,7 +85,7 @@ export const IN_TRANSIT_LOC_CODES = ['HYDB', 'HYDC', 'DUE', 'TRANSIT'];
 
 /**
  * Raw record parsed from a NEW vehicle Pentana CSV.
- * Header: stock#, carline, description, fa, colour, loc, dest loc, list price, age, age, deal, status, open ro/po
+ * Header: stock#, carline, description, fa, colour, loc, dest loc, list price, age, [age], [deal], status, open ro/po
  */
 export interface RawNewVehicleCsvRecord {
   stockNumber: string;       // stock#
@@ -90,7 +96,7 @@ export interface RawNewVehicleCsvRecord {
   loc: string;               // Location code e.g. "BWHY", "CRAN", "CHELT", "MILLPK"
   destLoc: string;           // Destination location (usually empty)
   listPrice: number;         // Cost ex-GST
-  ageField1: string;         // First age column (usually empty)
+  ageField1: string;         // First age column (usually empty for New)
   ageField2: number;         // Second age column = Days in Stock
   deal: string;              // Deal number if sold / deal pending
   status: string;            // IN-STOCK, DEMO, DEAL PEND, DLR TRADE, IN-TRANSIT, ON-ORDER, LOANER, SOLD
@@ -139,7 +145,7 @@ export interface NormalizedPentanaRecord {
   odometer?: number;
   // Derived
   category: 'New' | 'Used' | 'Demo' | 'Loaner';
-  make: string; // Inferred from the rooftop franchise
+  make: string; // From filename franchise segment
 }
 
 export interface RawWebsiteRecord {
@@ -151,14 +157,3 @@ export interface RawWebsiteRecord {
   listingUrl: string;
   listingDescription: string;
 }
-
-// export const SAMPLE_PHOTOS = [
-//   'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800&auto=format&fit=crop&q=80',
-//   'https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=800&auto=format&fit=crop&q=80',
-//   'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?w=800&auto=format&fit=crop&q=80',
-//   'https://images.unsplash.com/photo-1580273916550-e323be2ae537?w=800&auto=format&fit=crop&q=80',
-//   'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?w=800&auto=format&fit=crop&q=80',
-//   'https://images.unsplash.com/photo-1542282088-72c9c27ed0cd?w=800&auto=format&fit=crop&q=80',
-//   'https://images.unsplash.com/photo-1502877338535-766e1452684a?w=800&auto=format&fit=crop&q=80',
-//   'https://images.unsplash.com/photo-1553440569-bcc63803a83d?w=800&auto=format&fit=crop&q=80'
-// ];

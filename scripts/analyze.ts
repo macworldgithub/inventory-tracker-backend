@@ -12,7 +12,7 @@ import { ConfigModule } from '@nestjs/config';
 ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env'] });
 
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/booran_live_inventory';
-const CSV_DIR = path.resolve(__dirname, '../../csv_data');
+const CSV_DIR = path.resolve(__dirname, '../data_csv');
 
 interface RowAnalysis {
   stockNumber: string;

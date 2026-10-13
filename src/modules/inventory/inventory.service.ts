@@ -56,7 +56,7 @@ export class InventoryService {
 
   async triggerFeedReconciliation() {
     const { pentanaRecords, websiteRecords } =
-      this.reconciliationService.parseAllCsvFiles();
+      await this.reconciliationService.parseAllCsvFiles();
     const result = await this.reconciliationService.processFeeds(
       pentanaRecords,
       websiteRecords,
@@ -465,7 +465,7 @@ export class InventoryService {
   // 3. GENERAL MANAGER VIEW (Single Rooftop)
   // ==========================================
   async getGeneralManagerRooftop(
-    rooftopId: string = "booran-hyundai-berwick",
+    rooftopId: string = "berwickmg",
     category = "All",
     page = 1,
     limit = 10,

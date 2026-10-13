@@ -106,7 +106,7 @@ export class InventoryController {
   })
   @ApiParam({
     name: "rooftopId",
-    example: "booran-hyundai-berwick",
+    example: "berwickmg",
     description: "ID of the rooftop dealership",
   })
   @ApiQuery({
