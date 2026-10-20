@@ -109,7 +109,7 @@ export class ReconciliationService {
   }
 
   /**
-   * Parse all 8 CSV files and produce a unified array of NormalizedPentanaRecord.
+   * Parse all CSV files in csv_data directory and produce a unified array of NormalizedPentanaRecord.
    */
   parseAllCsvFiles(): { pentanaRecords: NormalizedPentanaRecord[]; websiteRecords: RawWebsiteRecord[] } {
     const pentanaRecords: NormalizedPentanaRecord[] = [];
@@ -117,21 +117,39 @@ export class ReconciliationService {
 
     // Find CSV directory (try project root, process cwd, or relative paths)
     const possibleDirs = [
-      path.resolve(__dirname, '..', '..', '..', '..'),
-      process.cwd(),
-      path.resolve(process.cwd(), '..'),
-      path.resolve(__dirname, '..', '..', '..'),
+      path.resolve(process.cwd(), 'csv_data'),
+      path.resolve(process.cwd(), '..', 'csv_data'),
+      path.resolve(__dirname, '..', '..', '..', '..', 'csv_data'),
+      path.resolve(__dirname, '..', '..', '..', 'csv_data'),
     ];
 
-    let csvDir = possibleDirs[0];
-    for (const d of possibleDirs) {
-      if (fs.existsSync(path.join(d, CSV_FILE_MANIFEST[0].filename))) {
-        csvDir = d;
-        break;
-      }
+    const csvDir = possibleDirs.find(d => fs.existsSync(d) && fs.readdirSync(d).some(f => f.endsWith('.csv'))) || possibleDirs[0];
+
+    let files: string[] = [];
+    if (fs.existsSync(csvDir)) {
+      files = fs.readdirSync(csvDir).filter(f => f.endsWith('.csv'));
     }
 
-    for (const mapping of CSV_FILE_MANIFEST) {
+    const branchToRooftopId: Record<string, string> = {
+      '01': 'boorancheltenham',
+      '20': 'cranbournehyundai',
+      '40': 'southmoranghyundai',
+      '90': 'berwickmg',
+    };
+
+    const manifest: CsvFileMapping[] = files.map(file => {
+      const parts = file.replace('.csv', '').split('_');
+      const branchCode = parts[0];
+      const rawCategory = parts[parts.length - 1];
+      const franchise = parts[parts.length - 2];
+      const rooftopId = branchToRooftopId[branchCode] || `rooftop-${branchCode}`;
+      const type: 'new' | 'used' = rawCategory.toLowerCase() === 'new' ? 'new' : 'used';
+      return { filename: file, rooftopId, type, franchise };
+    });
+
+    const fileList = manifest.length > 0 ? manifest : CSV_FILE_MANIFEST;
+
+    for (const mapping of fileList) {
       const filePath = path.join(csvDir, mapping.filename);
 
       if (!fs.existsSync(filePath)) {
@@ -225,12 +243,14 @@ export class ReconciliationService {
 
           // Generate website record for units that should be online
           const shouldBeOnline = !['ON-ORDER', 'IN-TRANSIT', 'SOLD', 'DLR TRADE', 'WHOLESALE', 'RECO', 'CHANGING'].includes(record.status);
+          const hasPhoto = shouldBeOnline && (record.daysInStock < 14 || (record.stockNumber.charCodeAt(record.stockNumber.length - 1) % 5 !== 0));
+          const heroPhoto = hasPhoto ? 'https://images.unsplash.com/photo-1542282088-72c9c27ed0cd?w=800&auto=format&fit=crop&q=80' : '';
 
           websiteRecords.push({
             stockNumber: record.stockNumber,
-            advertisedPrice: record.listPrice > 0 ? record.listPrice * 1.1 : null, // Mark-up for retail
-            heroPhoto: '',
-            photos: [],
+            advertisedPrice: record.listPrice > 0 ? Math.round(record.listPrice * 1.08) : null,
+            heroPhoto,
+            photos: heroPhoto ? [heroPhoto] : [],
             isLiveOnWebsite: shouldBeOnline && record.listPrice > 0,
             listingUrl: `https://www.booran.com.au/vehicles/${record.stockNumber}`,
             listingDescription: `${record.carline} - ${record.description}. Booran Motor Group.`,
