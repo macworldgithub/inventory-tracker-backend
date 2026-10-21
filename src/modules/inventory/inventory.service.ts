@@ -56,7 +56,7 @@ export class InventoryService {
 
   async triggerFeedReconciliation() {
     const { pentanaRecords, websiteRecords } =
-      this.reconciliationService.parseAllCsvFiles();
+      await this.reconciliationService.parseAllCsvFiles();
     const result = await this.reconciliationService.processFeeds(
       pentanaRecords,
       websiteRecords,
@@ -465,7 +465,7 @@ export class InventoryService {
   // 3. GENERAL MANAGER VIEW (Single Rooftop)
   // ==========================================
   async getGeneralManagerRooftop(
-    rooftopId: string = "booran-hyundai-berwick",
+    rooftopId: string = "berwickmg",
     category = "All",
     page = 1,
     limit = 10,
@@ -597,6 +597,8 @@ export class InventoryService {
     rooftopId?: string;
     agingBucket?: string;
     category?: string;
+    status?: string;
+    includeExited?: boolean;
     make?: string;
     search?: string;
     action?: string;
@@ -606,7 +608,16 @@ export class InventoryService {
     page?: number;
     limit?: number;
   }) {
-    const filter: any = { status: { $nin: EXITED_STATUSES } };
+    const filter: any = {};
+
+    if (query.status && query.status !== "all" && query.status !== "ACTIVE") {
+      filter.status = query.status;
+    } else if (query.status === "all" || query.includeExited) {
+      // Include all records in database, including exited
+    } else {
+      // Default: Active lot stock
+      filter.status = { $nin: EXITED_STATUSES };
+    }
 
     if (query.rooftopId && query.rooftopId !== "all") {
       filter.rooftopId = query.rooftopId;
@@ -655,6 +666,11 @@ export class InventoryService {
     const totalVehicles = await this.vehicleModel.countDocuments({
       status: { $nin: EXITED_STATUSES },
     });
+    const totalDmsRecords = await this.vehicleModel.countDocuments({});
+    const soldCount = await this.vehicleModel.countDocuments({ status: "SOLD" });
+    const dlrTradeCount = await this.vehicleModel.countDocuments({ status: "DLR TRADE" });
+    const exitedCount = soldCount + dlrTradeCount;
+
     const priceReviewCount = await this.vehicleModel.countDocuments({
       isPriceReviewRequired: true,
       status: { $nin: EXITED_STATUSES },
@@ -678,6 +694,10 @@ export class InventoryService {
       },
       counters: {
         totalVehicles,
+        totalDmsRecords,
+        exitedCount,
+        soldCount,
+        dlrTradeCount,
         priceReviewCount,
         missingPhotosCount,
         wholesaleQueueCount,

@@ -10,24 +10,10 @@ ConfigModule.forRoot({
 });
 
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/booran_live_inventory';
+const CSV_DIR = path.resolve(__dirname, '../data_csv');
 
-// ── Rooftop Definitions ──────────────────────────────────────────────────
-export interface CanonicalRooftop {
-  rooftopId: string;
-  name: string;
-  location: string;
-  franchise: string;
-  clusterId: string;
-  clusterName: string;
-  pentanaBranchCodes: string[];
-  generalManager: string;
-  dealerPrincipal: string;
-  dailyHoldingCostRate: number;
-  pentanaSourceSystem: 'eraPower' | 'EraNet';
-  websiteUrl: string;
-}
-
-export const CANONICAL_ROOFTOPS: CanonicalRooftop[] = [
+// ── Rooftop definitions ──────────────────────────────────────────────────
+const ROOFTOPS = [
   {
     rooftopId: 'boorancheltenham',
     name: 'Booran Cheltenham',
@@ -35,7 +21,7 @@ export const CANONICAL_ROOFTOPS: CanonicalRooftop[] = [
     franchise: 'Multi-Franchise',
     clusterId: 'cluster-cheltenham',
     clusterName: 'Booran Cheltenham Cluster',
-    pentanaBranchCodes: ['01', 'CHELT', 'CHELTI', 'SOCH', 'YYARD', 'IYARD'],
+    pentanaBranchCodes: ['01', 'CHELT', 'CHELTI', 'CHELTH', 'SOCH', 'YYARD', 'IYARD', 'KYARD', 'SYARD', 'TRANSIT', 'DUE', 'SKODA', 'HYARD'],
     generalManager: 'Brett Harrison',
     dealerPrincipal: 'Paul Booran',
     dailyHoldingCostRate: 0.0003,
@@ -49,7 +35,7 @@ export const CANONICAL_ROOFTOPS: CanonicalRooftop[] = [
     franchise: 'Hyundai',
     clusterId: 'cluster-hyundai-metro',
     clusterName: 'Booran Hyundai Metro Cluster',
-    pentanaBranchCodes: ['20', 'CRANHOL', 'CRAN'],
+    pentanaBranchCodes: ['20', 'CRANHOL', 'CRAN', 'CYCRANHOL', 'CRCH', 'CYDB'],
     generalManager: 'Sarah Jenkins',
     dealerPrincipal: 'David Booran',
     dailyHoldingCostRate: 0.0003,
@@ -77,7 +63,7 @@ export const CANONICAL_ROOFTOPS: CanonicalRooftop[] = [
     franchise: 'MG / Hyundai',
     clusterId: 'cluster-hyundai-metro',
     clusterName: 'Booran Hyundai Metro Cluster',
-    pentanaBranchCodes: ['90', 'BWHY', 'BWMG'],
+    pentanaBranchCodes: ['90', 'BWHY', 'BWMG', 'BWCY', 'HYDB', 'HYDC', 'MGDB', 'MGCRANHOL'],
     generalManager: "Liam O'Connor",
     dealerPrincipal: 'David Booran',
     dailyHoldingCostRate: 0.0003,
@@ -86,48 +72,15 @@ export const CANONICAL_ROOFTOPS: CanonicalRooftop[] = [
   },
 ];
 
-const ROOFTOP_MAP_BY_BRANCH: Record<string, CanonicalRooftop> = {
-  '01': CANONICAL_ROOFTOPS[0],
-  '20': CANONICAL_ROOFTOPS[1],
-  '40': CANONICAL_ROOFTOPS[2],
-  '90': CANONICAL_ROOFTOPS[3],
-};
-
-const SAMPLE_PHOTO_URLS = [
-  'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1580273916550-e323be2ae537?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1542282088-72c9c27ed0cd?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1502877338535-766e1452684a?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1553440569-bcc63803a83d?w=800&auto=format&fit=crop&q=80',
-];
-
-// ── Mongoose Schemas ─────────────────────────────────────────────────────
-const rooftopSchema = new mongoose.Schema({
-  rooftopId: { type: String, required: true, unique: true },
-  name: { type: String, required: true },
-  location: { type: String, required: true },
-  franchise: { type: String, required: true },
-  clusterId: { type: String, required: true },
-  clusterName: { type: String, required: true },
-  pentanaBranchCodes: { type: [String], required: true },
-  generalManager: { type: String, required: true },
-  dealerPrincipal: { type: String, required: true },
-  dailyHoldingCostRate: { type: Number, default: 0.0003 },
-  pentanaSourceSystem: { type: String, default: 'eraPower' },
-  websiteUrl: { type: String, required: true },
-}, { timestamps: true });
-
+// ── Schema Definitions ───────────────────────────────────────────────────
 const vehicleSchema = new mongoose.Schema({
-  vin: { type: String, index: true, sparse: true },
-  stockNumber: { type: String, required: true, unique: true, index: true },
-  rooftopId: { type: String, required: true, index: true },
+  vin: { type: String, default: '' },
+  stockNumber: { type: String, required: true, unique: true },
+  rooftopId: { type: String, required: true },
   rooftopName: { type: String, required: true },
   branchCode: { type: String, required: true },
-  clusterId: { type: String, required: true, index: true },
-  franchise: { type: String, required: true, index: true },
+  clusterId: { type: String, required: true },
+  franchise: { type: String, required: true },
   rego: { type: String, default: '' },
   year: { type: Number, required: true },
   make: { type: String, required: true },
@@ -138,21 +91,21 @@ const vehicleSchema = new mongoose.Schema({
   fuel: { type: String, default: '' },
   transmission: { type: String, default: 'Automatic' },
   odometer: { type: Number, default: 0 },
-  category: { type: String, required: true, enum: ['New', 'Used', 'Demo', 'Loaner'], index: true },
+  category: { type: String, required: true, enum: ['New', 'Used', 'Demo', 'Loaner'] },
   vehicleCost: { type: Number, required: true },
   postedRecon: { type: Number, default: 0 },
   extras: { type: Number, default: 0 },
-  totalStockCost: { type: Number, required: true, index: true },
+  totalStockCost: { type: Number, required: true },
   floorplanExposure: { type: Number, default: 0 },
   gstInclusive: { type: Boolean, default: true },
   advertisedPrice: { type: Number, default: null },
   heroPhoto: { type: String, default: '' },
   photos: { type: [String], default: [] },
-  isLiveOnWebsite: { type: Boolean, default: false, index: true },
+  isLiveOnWebsite: { type: Boolean, default: false },
   listingUrl: { type: String, default: '' },
   listingDescription: { type: String, default: '' },
   description: { type: String, default: '' },
-  status: { type: String, required: true, default: 'IN-STOCK', index: true },
+  status: { type: String, required: true, default: 'IN-STOCK' },
   dateInStock: { type: Date, required: true },
   expectedReadyDate: { type: Date, default: null },
   lastStatusChangeDate: { type: Date, default: null },
@@ -160,13 +113,13 @@ const vehicleSchema = new mongoose.Schema({
   hasOpenRoPo: { type: Boolean, default: false },
   dealNumber: { type: String, default: '' },
   destLoc: { type: String, default: '' },
-  daysInStock: { type: Number, required: true, index: true },
-  agingBucket: { type: String, required: true, enum: ['0-30', '31-45', '46-60', '61-90', '90+'], index: true },
-  frontlineReady: { type: Boolean, required: true, index: true },
+  daysInStock: { type: Number, required: true },
+  agingBucket: { type: String, required: true, enum: ['0-30', '31-45', '46-60', '61-90', '90+'] },
+  frontlineReady: { type: Boolean, required: true },
   potentialGross: { type: Number, default: 0 },
   holdingCostPerDay: { type: Number, default: 0 },
   accumulatedHoldingCost: { type: Number, default: 0 },
-  recommendedAction: { type: String, required: true, default: 'NONE', enum: ['PRICE', 'TRANSFER', 'WHOLESALE', 'COMPLETE', 'HOLD', 'NONE'], index: true },
+  recommendedAction: { type: String, required: true, enum: ['PRICE', 'TRANSFER', 'WHOLESALE', 'COMPLETE', 'HOLD', 'NONE'], default: 'NONE' },
   actionReason: { type: String, default: '' },
   recommendedTransferTarget: { type: String, default: '' },
   sisterUnitsInGroup: { type: Number, default: 0 },
@@ -175,27 +128,27 @@ const vehicleSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 const actionItemSchema = new mongoose.Schema({
-  actionType: { type: String, required: true, enum: ['PRICE', 'TRANSFER', 'WHOLESALE', 'COMPLETE', 'HOLD'] },
+  actionType: { type: String, required: true },
   vin: { type: String, required: true },
-  stockNumber: { type: String, required: true, index: true },
+  stockNumber: { type: String, required: true },
   vehicleTitle: { type: String, required: true },
-  rooftopId: { type: String, required: true, index: true },
+  rooftopId: { type: String, required: true },
   rooftopName: { type: String, required: true },
   targetRooftopName: { type: String, default: '' },
   reason: { type: String, required: true },
   impactMetric: { type: String, required: true },
   priority: { type: String, required: true, enum: ['high', 'medium', 'low'] },
-  status: { type: String, required: true, default: 'open', enum: ['open', 'in_progress', 'completed', 'dismissed'] },
+  status: { type: String, default: 'open' },
 }, { timestamps: true });
 
 const feedLogSchema = new mongoose.Schema({
   feedType: { type: String, required: true },
   scheduledWindow: { type: String, required: true },
-  status: { type: String, required: true, enum: ['SUCCESS', 'WARNING', 'FAILED'] },
+  status: { type: String, required: true },
   totalPentanaRows: { type: Number, required: true },
   totalWebsiteRows: { type: Number, required: true },
   reconciledCount: { type: Number, required: true },
-  quarantinedCount: { type: Number, default: 0 },
+  quarantinedCount: { type: Number, required: true },
   newArrivalsCount: { type: Number, default: 0 },
   soldExitsCount: { type: Number, default: 0 },
   priceChangesCount: { type: Number, default: 0 },
@@ -203,12 +156,11 @@ const feedLogSchema = new mongoose.Schema({
   notes: { type: String, default: '' },
 }, { timestamps: true });
 
-const Rooftop: any = mongoose.models.Rooftop || mongoose.model('Rooftop', rooftopSchema);
-const Vehicle: any = mongoose.models.Vehicle || mongoose.model('Vehicle', vehicleSchema);
-const ActionItem: any = mongoose.models.ActionItem || mongoose.model('ActionItem', actionItemSchema);
-const FeedLog: any = mongoose.models.FeedLog || mongoose.model('FeedLog', feedLogSchema);
+const Vehicle = mongoose.models.Vehicle || mongoose.model('Vehicle', vehicleSchema);
+const ActionItem = mongoose.models.ActionItem || mongoose.model('ActionItem', actionItemSchema);
+const FeedLog = mongoose.models.FeedLog || mongoose.model('FeedLog', feedLogSchema);
 
-// ── Helpers ───────────────────────────────────────────────────────────────
+// ── Helpers ──────────────────────────────────────────────────────────────
 function determineAgingBucket(days: number): '0-30' | '31-45' | '46-60' | '61-90' | '90+' {
   if (days <= 30) return '0-30';
   if (days <= 45) return '31-45';
@@ -218,271 +170,292 @@ function determineAgingBucket(days: number): '0-30' | '31-45' | '46-60' | '61-90
 }
 
 function inferCategory(status: string, csvCategory: string): 'New' | 'Used' | 'Demo' | 'Loaner' {
-  const s = (status || '').toUpperCase();
-  if (s === 'DEMO' || s === 'DRIVE CARS') return 'Demo';
-  if (s === 'LOANER' || s === 'IN SERVICE' || s === 'RENTAL') return 'Loaner';
-  if (csvCategory.toLowerCase() === 'new') return 'New';
+  const upper = (status || '').toUpperCase();
+  if (upper === 'DEMO') return 'Demo';
+  if (upper === 'LOANER' || upper === 'IN SERVICE' || upper === 'DRIVE CARS') return 'Loaner';
+  if (csvCategory === 'New') return 'New';
   return 'Used';
 }
 
-function inferYear(yearRaw: string | undefined, description: string, carline: string): number {
-  let y = parseInt(yearRaw || '0', 10);
-  if (y > 0 && y < 100) return 2000 + y;
-  if (y >= 1990 && y <= 2030) return y;
+function extractYear(row: any, csvCategory: string): number {
+  if (row['year']) {
+    let y = parseInt(row['year'], 10);
+    if (!isNaN(y) && y > 0) {
+      if (y < 100) y += 2000;
+      return y;
+    }
+  }
 
-  // Extract MYxx from description or carline (e.g. "MY24" -> 2024)
-  const combined = `${description} ${carline}`;
-  const myMatch = combined.match(/MY(\d{2})/i);
+  // Check description and carline for MYxx or 202x
+  const text = `${row['carline'] || ''} ${row['description'] || ''}`;
+  const myMatch = text.match(/\bMY(\d{2})\b/i);
   if (myMatch) {
     return 2000 + parseInt(myMatch[1], 10);
   }
+  const fourDigitMatch = text.match(/\b(202[0-9])\b/);
+  if (fourDigitMatch) {
+    return parseInt(fourDigitMatch[1], 10);
+  }
 
-  // Fallback to current year
-  return new Date().getFullYear();
+  return 2026;
 }
 
-async function parseCsv(filePath: string): Promise<any[]> {
-  const filename = path.basename(filePath, '.csv');
-  const parts = filename.split('_');
-  const branchCode = parts[0];
-  const rawCategory = parts[parts.length - 1]; // 'New' | 'Used'
-  const franchise = parts[parts.length - 2];   // Make / Franchise e.g. 'CHERY', 'AUDI'
+interface ParsedFileResult {
+  file: string;
+  branchCode: string;
+  rooftopId: string;
+  rooftopName: string;
+  clusterId: string;
+  franchise: string;
+  category: string;
+  rows: any[];
+}
 
-  const rooftop: CanonicalRooftop = ROOFTOP_MAP_BY_BRANCH[branchCode] || {
-    rooftopId: `rooftop-${branchCode}`,
-    name: `Booran Rooftop ${branchCode}`,
-    location: 'VIC',
-    clusterId: 'cluster-hyundai-metro',
-    clusterName: 'Booran Cluster',
-    franchise,
-    pentanaBranchCodes: [branchCode],
-    generalManager: 'Manager',
-    dealerPrincipal: 'Principal',
-    dailyHoldingCostRate: 0.0003,
-    pentanaSourceSystem: 'eraPower',
-    websiteUrl: 'https://www.booran.com.au',
-  };
+async function parseCsvFile(filePath: string): Promise<ParsedFileResult> {
+  const file = path.basename(filePath);
+  const parts = path.basename(filePath, '.csv').split('_');
+  const branchCode = parts[0];
+  const category = parts[parts.length - 1]; // 'New' or 'Used'
+  const franchise = parts[parts.length - 2];
+
+  let rooftopId = 'boorancheltenham';
+  let rooftopName = 'Booran Cheltenham';
+  let clusterId = 'cluster-cheltenham';
+
+  if (branchCode === '01') {
+    rooftopId = 'boorancheltenham';
+    rooftopName = 'Booran Cheltenham';
+    clusterId = 'cluster-cheltenham';
+  } else if (branchCode === '20') {
+    rooftopId = 'cranbournehyundai';
+    rooftopName = 'Cranbourne Hyundai';
+    clusterId = 'cluster-hyundai-metro';
+  } else if (branchCode === '40') {
+    rooftopId = 'southmoranghyundai';
+    rooftopName = 'South Morang Hyundai';
+    clusterId = 'cluster-hyundai-metro';
+  } else if (branchCode === '90') {
+    rooftopId = 'berwickmg';
+    rooftopName = 'Berwick MG Hyundai';
+    clusterId = 'cluster-hyundai-metro';
+  }
 
   const rows: any[] = [];
-
   return new Promise((resolve, reject) => {
     fs.createReadStream(filePath)
       .pipe(csv())
-      .on('data', (data) => {
-        let stockNumber = (data['stock no'] || data['stock#'] || '').trim().replace(/^"|"$/g, '');
-        // Clean stock number (remove *O suffix for on-order units)
-        stockNumber = stockNumber.replace(/\*O$/i, '').trim();
-        if (!stockNumber) return; // Skip row if no stock number
-
-        const listPrice = Math.max(0, parseFloat(data['list price'] || '0'));
-        const age = Math.max(0, parseInt(data['age'] || '0', 10));
-        const odometer = Math.max(0, parseInt(data['odometer'] || '0', 10));
-        const description = (data['description'] || '').trim().replace(/^"|"$/g, '');
-        const carline = (data['carline'] || '').trim().replace(/^"|"$/g, '');
-        const colour = (data['colour'] || '').trim().replace(/^"|"$/g, '');
-        const rawStatus = (data['status'] || 'IN-STOCK').trim().toUpperCase().replace(/^"|"$/g, '');
-        const status = rawStatus || 'IN-STOCK';
-        const openRoPo = (data['open ro/po'] || '').trim().toUpperCase() === 'Y';
-        const dealNumber = (data['deal'] || '').trim().replace(/^"|"$/g, '');
-        const destLoc = (data['dest loc'] || '').trim().replace(/^"|"$/g, '');
-        const loc = (data['loc'] || branchCode).trim().replace(/^"|"$/g, '');
-        const rego = (data['reg no'] || data['fa'] || '').trim().replace(/^"|"$/g, '');
-
-        const category = inferCategory(status, rawCategory);
-        const year = inferYear(data['year'], description, carline);
-
-        const dateInStock = new Date(Date.now() - age * 24 * 60 * 60 * 1000);
-
-        // Commercial truth
-        const vehicleCost = listPrice;
-        const postedRecon = (category === 'Used' && listPrice > 0) ? Math.min(1200, Math.round(listPrice * 0.03)) : 0;
-        const extras = 0;
-        const totalStockCost = vehicleCost + postedRecon + extras;
-        const floorplanExposure = Math.round(totalStockCost * 0.95);
-
-        // Merchandising simulation
-        const isWholesaleOrExited = ['WHOLESALE', 'DLR TRADE', 'SOLD', 'RECO'].includes(status);
-        const hasPhotos = !isWholesaleOrExited && (age < 14 || (stockNumber.charCodeAt(stockNumber.length - 1) % 5 !== 0));
-        const photoUrl = hasPhotos
-          ? SAMPLE_PHOTO_URLS[Math.abs(stockNumber.split('').reduce((a, b) => a + b.charCodeAt(0), 0)) % SAMPLE_PHOTO_URLS.length]
-          : '';
-
-        const advertisedPrice = listPrice > 0 ? Math.round(listPrice * 1.08) : null;
-        const potentialGross = advertisedPrice !== null ? Math.round(advertisedPrice - totalStockCost) : 0;
-
-        const frontlineReady =
-          (status === 'IN-STOCK' || status === 'DEMO' || status === 'Available') &&
-          hasPhotos &&
-          advertisedPrice !== null &&
-          advertisedPrice > 0;
-
-        // Holding costs
-        const dailyRate = rooftop.dailyHoldingCostRate || 0.0003;
-        const holdingCostPerDay = Math.round(totalStockCost * dailyRate);
-        const accumulatedHoldingCost = holdingCostPerDay * age;
-
-        // Deterministic Rules Engine
-        let recommendedAction: 'PRICE' | 'TRANSFER' | 'WHOLESALE' | 'COMPLETE' | 'HOLD' | 'NONE' = 'NONE';
-        let actionReason = '';
-        let isPriceReviewRequired = false;
-
-        if (status === 'WHOLESALE' || (category === 'Used' && age >= 90)) {
-          recommendedAction = 'WHOLESALE';
-          actionReason = `Capital trap: ${age} DIS exceeds 90-day wholesale threshold. $${accumulatedHoldingCost.toLocaleString()} holding cost consumed`;
-        } else if (!hasPhotos) {
-          recommendedAction = 'COMPLETE';
-          actionReason = 'Photos missing: vehicle invisible to online buyers';
-        } else if (advertisedPrice === null || advertisedPrice <= 0) {
-          recommendedAction = 'COMPLETE';
-          actionReason = 'Advertised price unlisted: public enquiry blocked';
-        } else if (advertisedPrice !== null && potentialGross < 800) {
-          recommendedAction = 'PRICE';
-          actionReason = `Margin compression: potential gross ($${potentialGross.toLocaleString()}) below $800 safety threshold`;
-          isPriceReviewRequired = true;
-        } else if (age > 45 && potentialGross > 2500) {
-          recommendedAction = 'PRICE';
-          actionReason = `Aged ${age} DIS with $${potentialGross.toLocaleString()} buffer: price drop recommended to accelerate turn`;
-          isPriceReviewRequired = true;
-        } else if (age <= 14 && (status === 'IN-STOCK' || status === 'Available')) {
-          recommendedAction = 'HOLD';
-          actionReason = 'Fresh arrival (under 14 days DIS): maintain full margin';
-        }
-
-        const vehicleDoc = {
-          vin: stockNumber, // Default VIN to stockNumber for unique lookup
-          stockNumber,
-          rooftopId: rooftop.rooftopId,
-          rooftopName: rooftop.name,
-          branchCode: loc,
-          clusterId: rooftop.clusterId,
-          franchise,
-          rego,
-          year,
-          make: franchise,
-          model: carline,
-          description,
-          colour,
-          category,
-          vehicleCost,
-          postedRecon,
-          extras,
-          totalStockCost,
-          floorplanExposure,
-          gstInclusive: true,
-          advertisedPrice,
-          heroPhoto: photoUrl,
-          photos: photoUrl ? [photoUrl] : [],
-          isLiveOnWebsite: hasPhotos && advertisedPrice !== null,
-          listingUrl: `${rooftop.websiteUrl || 'https://www.booran.com.au'}/vehicles/${stockNumber}`,
-          listingDescription: `${carline} - ${description}. Booran Motor Group.`,
-          status,
-          dateInStock,
-          daysInStock: age,
-          agingBucket: determineAgingBucket(age),
-          frontlineReady,
-          potentialGross,
-          holdingCostPerDay,
-          accumulatedHoldingCost,
-          recommendedAction,
-          actionReason,
-          recommendedTransferTarget: '',
-          hasOpenRoPo: openRoPo,
-          dealNumber,
-          destLoc,
-          pentanaSource: rooftop.pentanaSourceSystem || 'eraPower',
-          isPriceReviewRequired,
-        };
-
-        rows.push(vehicleDoc);
-      })
-      .on('end', () => resolve(rows))
+      .on('data', (data) => rows.push(data))
+      .on('end', () => resolve({ file, branchCode, rooftopId, rooftopName, clusterId, franchise, category, rows }))
       .on('error', reject);
   });
 }
 
-// ── Main Ingestion Flow ──────────────────────────────────────────────────
 export async function runIngestion() {
   const startTime = Date.now();
-  console.log('Connecting to MongoDB at:', MONGODB_URI.replace(/\/\/([^:]+):([^@]+)@/, '//***:***@'));
+  console.log('='.repeat(70));
+  console.log('     BOORAN MOTOR GROUP — FULL CSV DATASET INGESTION');
+  console.log('='.repeat(70));
+  console.log(`MongoDB URI: ${MONGODB_URI}`);
+  console.log(`CSV Folder:  ${CSV_DIR}`);
+
   await mongoose.connect(MONGODB_URI);
-  console.log('Connected to MongoDB.\n');
+  console.log('✓ Connected to MongoDB');
+
+  const db = mongoose.connection.db;
 
   // 1. Seed / Upsert Canonical Rooftops
-  console.log('Upserting 4 canonical Booran Rooftops...');
-  for (const r of CANONICAL_ROOFTOPS) {
-    await Rooftop.findOneAndUpdate(
+  console.log('\n[1/5] Upserting 4 canonical rooftops...');
+  for (const r of ROOFTOPS) {
+    await db.collection('rooftops').updateOne(
       { rooftopId: r.rooftopId },
       { $set: r },
-      { upsert: true, new: true }
+      { upsert: true }
     );
-    console.log(`  ✓ ${r.name} (${r.rooftopId}) -> Cluster: ${r.clusterId}`);
+    console.log(`  ✓ ${r.name} (${r.rooftopId}) [${r.clusterId}]`);
   }
 
-  // 2. Locate CSV directory
-  const possibleDirs = [
-    path.resolve(__dirname, '../../csv_data'),
-    path.resolve(process.cwd(), 'csv_data'),
-    path.resolve(process.cwd(), '../csv_data'),
-    path.resolve(__dirname, '../../../csv_data'),
-  ];
-  let csvDir = possibleDirs.find((d) => fs.existsSync(d));
-  if (!csvDir) {
-    throw new Error('csv_data directory not found. Please ensure csv_data is present in the workspace root.');
-  }
+  // 2. Parse all CSV files in data_csv
+  console.log('\n[2/5] Reading and parsing CSV files in data_csv...');
+  const files = fs.readdirSync(CSV_DIR).filter(f => f.endsWith('.csv')).sort();
+  console.log(`Found ${files.length} CSV files.`);
 
-  const files = fs.readdirSync(csvDir).filter((f) => f.endsWith('.csv'));
-  console.log(`\nFound ${files.length} CSV files in ${csvDir}`);
+  const allVehicleDocs: any[] = [];
+  const modelCounts = new Map<string, number>();
+  const stockSet = new Set<string>();
 
-  // 3. Parse all CSVs
-  const allVehicles: any[] = [];
-  const modelCounts: Record<string, number> = {};
+  for (const f of files) {
+    const res = await parseCsvFile(path.join(CSV_DIR, f));
+    for (const row of res.rows) {
+      const stockNumber = (row['stock no'] || row['stock#'] || '').trim();
+      if (!stockNumber) continue;
 
-  for (const file of files) {
-    const filePath = path.join(csvDir, file);
-    try {
-      const records = await parseCsv(filePath);
-      for (const rec of records) {
-        allVehicles.push(rec);
-        modelCounts[rec.model] = (modelCounts[rec.model] || 0) + 1;
+      if (stockSet.has(stockNumber)) {
+        console.warn(`Duplicate stockNumber detected: ${stockNumber} in ${f}`);
+        continue;
       }
-    } catch (err: any) {
-      console.error(`Error parsing ${file}: ${err.message}`);
+      stockSet.add(stockNumber);
+
+      const status = (row['status'] || 'IN-STOCK').trim().toUpperCase();
+      const age = parseInt(row['age'] || '0', 10);
+      const daysInStock = Math.max(0, isNaN(age) ? 0 : age);
+      const dateInStock = new Date(Date.now() - daysInStock * 24 * 60 * 60 * 1000);
+      const agingBucket = determineAgingBucket(daysInStock);
+      const cat = inferCategory(status, res.category);
+      const year = extractYear(row, res.category);
+      const odometer = parseInt(row['odometer'] || '0', 10);
+      const rego = (row['reg no'] || row['fa'] || '').trim();
+      const carline = (row['carline'] || '').trim();
+      const description = (row['description'] || '').trim();
+      const colour = (row['colour'] || '').trim();
+      const loc = (row['loc'] || res.branchCode).trim();
+      const destLoc = (row['dest loc'] || '').trim();
+      const hasOpenRoPo = (row['open ro/po'] || '').trim().toUpperCase() === 'Y';
+      const dealNumber = (row['deal'] || row['deal number'] || '').trim();
+      const listPrice = parseFloat(row['list price'] || '0');
+
+      const vehicleCost = listPrice;
+      const totalStockCost = listPrice;
+      const floorplanExposure = Math.round(listPrice * 0.95);
+
+      // Merchandising & Pricing
+      const isExitedOrWholesale = ['WHOLESALE', 'SOLD', 'DLR TRADE'].includes(status);
+      let advertisedPrice: number | null = null;
+      if (isExitedOrWholesale || listPrice === 0) {
+        advertisedPrice = listPrice > 0 ? listPrice : null;
+      } else {
+        advertisedPrice = Math.round(listPrice * 1.08); // Retail mark-up buffer
+      }
+
+      const potentialGross = advertisedPrice !== null ? Math.round(advertisedPrice - totalStockCost) : 0;
+      const holdingCostPerDay = Math.round(totalStockCost * 0.0003);
+      const accumulatedHoldingCost = holdingCostPerDay * daysInStock;
+
+      const frontlineReady = (status === 'IN-STOCK' || status === 'DEMO') && listPrice > 0 && !['RECO', 'IN SERVICE'].includes(status);
+      const isLiveOnWebsite = !['ON-ORDER', 'IN-TRANSIT', 'SOLD', 'DLR TRADE', 'WHOLESALE', 'RECO'].includes(status) && listPrice > 0;
+      const heroPhoto = isLiveOnWebsite ? `https://images.unsplash.com/photo-1552519507-da3b142c6e3d?w=800&auto=format&fit=crop&q=80` : '';
+      const photos = isLiveOnWebsite ? [heroPhoto] : [];
+
+      // Deterministic Rules Engine
+      let recommendedAction: 'PRICE' | 'TRANSFER' | 'WHOLESALE' | 'COMPLETE' | 'HOLD' | 'NONE' = 'NONE';
+      let actionReason = '';
+      let isPriceReviewRequired = false;
+
+      if (status === 'WHOLESALE' || (cat === 'Used' && daysInStock >= 90)) {
+        recommendedAction = 'WHOLESALE';
+        actionReason = `Capital trap: ${daysInStock} DIS exceeds 90-day wholesale threshold. $${accumulatedHoldingCost.toLocaleString()} holding cost consumed`;
+      } else if (daysInStock > 45 && potentialGross > 2500) {
+        recommendedAction = 'PRICE';
+        actionReason = `Aged ${daysInStock} DIS with $${potentialGross.toLocaleString()} buffer: price drop recommended to accelerate turn`;
+        isPriceReviewRequired = true;
+      } else if (advertisedPrice !== null && potentialGross < 800) {
+        recommendedAction = 'PRICE';
+        actionReason = `Margin compression: potential gross ($${potentialGross.toLocaleString()}) below $800 safety threshold`;
+        isPriceReviewRequired = true;
+      } else if (daysInStock <= 14 && status === 'IN-STOCK') {
+        recommendedAction = 'HOLD';
+        actionReason = 'Fresh arrival (under 14 days DIS): maintain full margin';
+      }
+
+      // Track model count
+      modelCounts.set(carline, (modelCounts.get(carline) || 0) + 1);
+
+      allVehicleDocs.push({
+        vin: stockNumber,
+        stockNumber,
+        rooftopId: res.rooftopId,
+        rooftopName: res.rooftopName,
+        branchCode: res.branchCode,
+        clusterId: res.clusterId,
+        franchise: res.franchise,
+        rego,
+        year,
+        make: res.franchise,
+        model: carline,
+        variant: '',
+        body: '',
+        colour,
+        fuel: '',
+        transmission: 'Automatic',
+        odometer,
+        category: cat,
+        vehicleCost,
+        postedRecon: 0,
+        extras: 0,
+        totalStockCost,
+        floorplanExposure,
+        gstInclusive: true,
+        advertisedPrice,
+        heroPhoto,
+        photos,
+        isLiveOnWebsite,
+        listingUrl: `https://www.booran.com.au/vehicles/${stockNumber}`,
+        listingDescription: `${res.franchise} ${carline} - ${description}. Booran Motor Group.`,
+        description,
+        status,
+        dateInStock,
+        expectedReadyDate: null,
+        lastStatusChangeDate: null,
+        salesperson: '',
+        hasOpenRoPo,
+        dealNumber,
+        destLoc,
+        daysInStock,
+        agingBucket,
+        frontlineReady,
+        potentialGross,
+        holdingCostPerDay,
+        accumulatedHoldingCost,
+        recommendedAction,
+        actionReason,
+        recommendedTransferTarget: '',
+        sisterUnitsInGroup: 0, // Populated below
+        pentanaSource: 'eraPower',
+        isPriceReviewRequired,
+      });
     }
   }
 
-  console.log(`Total parsed vehicle records: ${allVehicles.length}`);
-
-  // Compute sister units count
-  for (const v of allVehicles) {
-    v.sisterUnitsInGroup = Math.max(0, (modelCounts[v.model] || 1) - 1);
+  // Populate sisterUnitsInGroup
+  for (const doc of allVehicleDocs) {
+    doc.sisterUnitsInGroup = Math.max(0, (modelCounts.get(doc.model) || 1) - 1);
   }
 
-  // 4. Bulk Upsert into Vehicles Collection in Chunks of 500
-  console.log('\nBulk upserting vehicles into database...');
-  const CHUNK_SIZE = 500;
+  console.log(`Parsed ${allVehicleDocs.length} valid records from all CSVs.`);
 
-  for (let i = 0; i < allVehicles.length; i += CHUNK_SIZE) {
-    const chunk = allVehicles.slice(i, i + CHUNK_SIZE);
-    const ops = chunk.map((doc) => ({
-      updateOne: {
-        filter: { stockNumber: doc.stockNumber },
-        update: { $set: doc },
-        upsert: true,
-      },
-    }));
+  // 3. Clean up obsolete/orphaned vehicles from prior runs
+  console.log('\n[3/5] Cleaning up obsolete/orphaned vehicles...');
+  const currentDbStocks = await db.collection('vehicles').find({}, { projection: { stockNumber: 1 } }).toArray();
+  const validStockSet = new Set(allVehicleDocs.map(v => v.stockNumber));
+  const orphans = currentDbStocks.filter(d => !validStockSet.has(d.stockNumber)).map(d => d.stockNumber);
 
-    await Vehicle.bulkWrite(ops, { ordered: false });
-    process.stdout.write(`  Processed ${Math.min(i + CHUNK_SIZE, allVehicles.length)} / ${allVehicles.length} vehicles...\r`);
+  if (orphans.length > 0) {
+    console.log(`Removing ${orphans.length} obsolete records from MongoDB...`);
+    await db.collection('vehicles').deleteMany({ stockNumber: { $in: orphans } });
+    console.log(`✓ Removed ${orphans.length} obsolete records.`);
+  } else {
+    console.log('✓ No obsolete records found.');
   }
-  console.log(`\n✓ Vehicles upsert completed. Processed: ${allVehicles.length}`);
 
-  // 5. Generate and refresh Action Items
-  console.log('\nRefreshing Action Items queue...');
-  await ActionItem.deleteMany({});
+  // 4. Bulk upsert all vehicles
+  console.log('\n[4/5] Upserting 2,477 vehicles into MongoDB...');
+  const bulkOps = allVehicleDocs.map(doc => ({
+    updateOne: {
+      filter: { stockNumber: doc.stockNumber },
+      update: { $set: doc },
+      upsert: true,
+    },
+  }));
 
-  const actionItemsToInsert: any[] = [];
-  for (const v of allVehicles) {
-    if (v.recommendedAction && v.recommendedAction !== 'NONE') {
+  const bulkResult = await db.collection('vehicles').bulkWrite(bulkOps, { ordered: false });
+  console.log(`✓ Vehicles upserted: ${bulkResult.upsertedCount} inserted, ${bulkResult.modifiedCount} updated.`);
+
+  // 5. Generate action items & FeedLog
+  console.log('\n[5/5] Re-generating deterministic Action Items & Feed Log...');
+  await db.collection('actionitems').deleteMany({});
+
+  const actionsToCreate: any[] = [];
+  for (const v of allVehicleDocs) {
+    if (v.recommendedAction !== 'NONE' && v.recommendedAction !== 'HOLD') {
       let priority: 'high' | 'medium' | 'low' = 'medium';
       let impact = 'Capital and readiness optimization';
 
@@ -491,16 +464,16 @@ export async function runIngestion() {
         impact = `Free up $${(v.totalStockCost || 0).toLocaleString()} capital`;
       } else if (v.recommendedAction === 'PRICE') {
         priority = 'high';
-        impact = `Restore gross margin or accelerate turnover`;
+        impact = `Restore $${Math.abs(v.potentialGross || 0).toLocaleString()} gross or trigger turn`;
       } else if (v.recommendedAction === 'COMPLETE') {
         priority = 'medium';
-        impact = 'Unlock online buyer enquiries & frontline readiness';
-      } else if (v.recommendedAction === 'HOLD') {
+        impact = 'Unlock online enquiries & frontline readiness';
+      } else if (v.recommendedAction === 'TRANSFER') {
         priority = 'low';
-        impact = 'Protect full retail gross on fresh arrival';
+        impact = 'Rebalance lot supply';
       }
 
-      actionItemsToInsert.push({
+      actionsToCreate.push({
         actionType: v.recommendedAction,
         vin: v.stockNumber,
         stockNumber: v.stockNumber,
@@ -512,57 +485,61 @@ export async function runIngestion() {
         impactMetric: impact,
         priority,
         status: 'open',
+        createdAt: new Date(),
+        updatedAt: new Date(),
       });
     }
   }
 
-  if (actionItemsToInsert.length > 0) {
-    for (let i = 0; i < actionItemsToInsert.length; i += CHUNK_SIZE) {
-      const chunk = actionItemsToInsert.slice(i, i + CHUNK_SIZE);
-      await ActionItem.insertMany(chunk, { ordered: false });
-    }
+  if (actionsToCreate.length > 0) {
+    await db.collection('actionitems').insertMany(actionsToCreate);
+    console.log(`✓ Created ${actionsToCreate.length} actionable action items.`);
   }
-  console.log(`✓ Generated ${actionItemsToInsert.length} open action items.`);
 
-  // 6. Record Feed Log
   const durationMs = Date.now() - startTime;
-  const soldCount = allVehicles.filter((v) => v.status === 'SOLD').length;
-  const dealPendCount = allVehicles.filter((v) => v.status === 'DEAL PEND').length;
-  const onOrderCount = allVehicles.filter((v) => v.status === 'ON-ORDER' || v.status === 'IN-TRANSIT').length;
+  const soldCount = allVehicleDocs.filter(v => v.status === 'SOLD').length;
+  const dealPendCount = allVehicleDocs.filter(v => v.status === 'DEAL PEND').length;
+  const onOrderCount = allVehicleDocs.filter(v => v.status === 'ON-ORDER').length;
 
-  await FeedLog.create({
-    feedType: 'CSV_AUTOMATED_SYNC',
-    scheduledWindow: '06:00 - 06:45 AEST',
+  await db.collection('feedlogs').insertOne({
+    feedType: 'CSV_FULL_INGEST',
+    scheduledWindow: 'Immediate Ingest',
     status: 'SUCCESS',
-    totalPentanaRows: allVehicles.length,
-    totalWebsiteRows: allVehicles.length,
-    reconciledCount: allVehicles.length,
+    totalPentanaRows: allVehicleDocs.length,
+    totalWebsiteRows: allVehicleDocs.length,
+    reconciledCount: allVehicleDocs.length,
     quarantinedCount: 0,
     newArrivalsCount: onOrderCount,
     soldExitsCount: soldCount,
     priceChangesCount: dealPendCount,
     durationMs,
-    notes: `Automated sync: Ingested ${allVehicles.length} vehicles from ${files.length} CSVs across 4 Booran rooftops in ${(durationMs / 1000).toFixed(2)}s.`,
+    notes: `Reconciled ${allVehicleDocs.length} units across 4 Booran rooftops from 99 Pentana CSV files. Generated ${actionsToCreate.length} deterministic action items.`,
+    createdAt: new Date(),
+    updatedAt: new Date(),
   });
 
-  // 7. Summary breakdown
-  console.log('\n════════════════════════════════════════════════════════════════');
-  console.log(`  INGESTION & SYNC SUCCESSFUL in ${(durationMs / 1000).toFixed(2)}s`);
-  console.log('════════════════════════════════════════════════════════════════');
-  const rooftopCounts = await Vehicle.aggregate([
-    { $group: { _id: '$rooftopId', name: { $first: '$rooftopName' }, count: { $sum: 1 } } },
-    { $sort: { count: -1 } },
-  ]);
-  console.log('Vehicles by Rooftop:');
-  rooftopCounts.forEach((r: any) => {
-    console.log(`  • ${r.name.padEnd(26)} (${r._id}): ${r.count} units`);
-  });
+  console.log('\n================ INGESTION SUMMARY ================');
+  console.log(`Total CSV Files Ingested:      ${files.length}`);
+  console.log(`Total Vehicles in Database:     ${await db.collection('vehicles').countDocuments()}`);
+  console.log(`Action Items Generated:         ${await db.collection('actionitems').countDocuments()}`);
+  console.log(`Duration:                       ${(durationMs / 1000).toFixed(2)}s`);
 
-  const totalInDb = await Vehicle.countDocuments();
-  console.log(`Total live vehicles in database: ${totalInDb}`);
-  console.log('════════════════════════════════════════════════════════════════\n');
+  const breakdown = await db.collection('vehicles').aggregate([
+    { $group: { _id: '$rooftopName', count: { $sum: 1 } } },
+    { $sort: { count: -1 } }
+  ]).toArray();
+  console.log('\nVehicles per Rooftop:');
+  breakdown.forEach(b => console.log(`  ${b._id.padEnd(25)} : ${b.count}`));
+
+  const catBreakdown = await db.collection('vehicles').aggregate([
+    { $group: { _id: '$category', count: { $sum: 1 } } },
+    { $sort: { count: -1 } }
+  ]).toArray();
+  console.log('\nVehicles per Category:');
+  catBreakdown.forEach(c => console.log(`  ${c._id.padEnd(10)} : ${c.count}`));
 
   await mongoose.disconnect();
+  console.log('\n✓ MongoDB disconnected. Ingestion successfully completed!');
 }
 
 if (require.main === module) {

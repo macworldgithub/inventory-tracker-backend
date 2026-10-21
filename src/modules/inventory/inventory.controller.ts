@@ -106,7 +106,7 @@ export class InventoryController {
   })
   @ApiParam({
     name: "rooftopId",
-    example: "booran-hyundai-berwick",
+    example: "berwickmg",
     description: "ID of the rooftop dealership",
   })
   @ApiQuery({
@@ -168,6 +168,8 @@ export class InventoryController {
     @Query("rooftopId") rooftopId?: string,
     @Query("agingBucket") agingBucket?: string,
     @Query("category") category?: string,
+    @Query("status") status?: string,
+    @Query("includeExited") includeExited?: string,
     @Query("make") make?: string,
     @Query("search") search?: string,
     @Query("action") action?: string,
@@ -181,6 +183,8 @@ export class InventoryController {
       rooftopId,
       agingBucket,
       category,
+      status,
+      includeExited: includeExited === "true",
       make,
       search,
       action,
