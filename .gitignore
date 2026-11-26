@@ -18,3 +18,5 @@ pnpm-debug.log*
 
 
 data_csv/
+# Local pre-import backups and verification output
+import-backups/

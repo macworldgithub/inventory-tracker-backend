@@ -108,7 +108,7 @@ export class Vehicle {
     required: true, 
     enum: [
       'IN-STOCK', 'DEMO', 'DEAL PEND', 'DLR TRADE', 'IN-TRANSIT',
-      'ON-ORDER', 'LOANER', 'SOLD', 'WHOLESALE', 'IN SERVICE',
+      'ON-ORDER', 'PRODUCTION', 'LOANER', 'SOLD', 'WHOLESALE', 'IN SERVICE',
       'RECO', 'RENTAL', 'CHANGING', 'DRIVE CARS',
       // Legacy compatibility
       'Available', 'Reserved', 'In Recon'

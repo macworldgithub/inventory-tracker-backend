@@ -31,7 +31,7 @@ export class InventoryController {
   @ApiOperation({
     summary: "Trigger Feed Reconciliation On-Demand",
     description:
-      "Manually triggers immediate reconciliation between simulated Pentana DMS records and website inventory feeds, re-evaluating the deterministic rules engine.",
+      "Imports attachment CSVs for Booran Cheltenham, Cranbourne Hyundai and South Morang Hyundai only, preserving other rooftops and existing website data.",
   })
   @ApiResponse({
     status: 201,

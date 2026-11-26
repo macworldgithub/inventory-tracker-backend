@@ -19,6 +19,8 @@ import {
 } from "../../database/schemas/feed-log.schema";
 import { ReconciliationService } from "../ingest/reconciliation.service";
 
+import { importCsvInventory, loadCsvInventory } from '../ingest/csv-import';
+
 // DMS statuses that mean a vehicle has left the lot (exclude from active inventory)
 const EXITED_STATUSES = ["SOLD", "DLR TRADE"];
 
@@ -55,15 +57,11 @@ export class InventoryService {
   }
 
   async triggerFeedReconciliation() {
-    const { pentanaRecords, websiteRecords } =
-      await this.reconciliationService.parseAllCsvFiles();
-    const result = await this.reconciliationService.processFeeds(
-      pentanaRecords,
-      websiteRecords,
-      "MANUAL_TRIGGER",
-      "Manual On-Demand Sync",
-    );
-    return result;
+    const input = await loadCsvInventory();
+    return importCsvInventory({
+      vehicle: this.vehicleModel, rooftop: this.rooftopModel,
+      action: this.actionItemModel, feedLog: this.feedLogModel,
+    }, input);
   }
 
   // ==========================================
