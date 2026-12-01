@@ -1,0 +1,344 @@
+{
+  "stockOwners": {
+    "320482148": "southmoranghyundai",
+    "C358222": "cranbournehyundai"
+  },
+  "allowedTransfers": {
+    "8025779": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8057962": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8071139": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8079376": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8079730": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8079753": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8079754": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8079917": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8079992": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8080028": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8090013": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8094816": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8101247": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8106027": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8106092": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8108834": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8108864": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8113029": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8114813": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8115000": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8115032": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8115036": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8115061": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8115064": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8115837": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8117278": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8118539": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8118964": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8119003": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8119110": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8119187": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8119563": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8119571": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8120757": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8122604": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8122928": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8122996": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8123412": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8123473": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8123510": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8123579": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8123580": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8123649": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8123708": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8123725": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8123728": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8123854": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8123875": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8123888": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8123898": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8123926": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8123943": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8125194": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8125958": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8126542": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8127069": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8127072": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8127096": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8127100": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8127109": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8127217": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8128216": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8128251": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8128257": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8128407": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8129698": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8129935": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8129936": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8129937": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8129938": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8129939": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8129940": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8129941": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8129942": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8129943": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8129944": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8129945": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8129946": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8130074": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8130075": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8131541": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8133825": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8133864": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    },
+    "8133881": {
+      "fromRooftopId": "bydsouthmorang",
+      "toRooftopId": "southmorangkia"
+    }
+  }
+}

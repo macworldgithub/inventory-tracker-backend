@@ -31,7 +31,7 @@ export class InventoryController {
   @ApiOperation({
     summary: "Trigger Feed Reconciliation On-Demand",
     description:
-      "Imports attachment CSVs for Booran Cheltenham, Cranbourne Hyundai and South Morang Hyundai only, preserving other rooftops and existing website data.",
+      "Imports csv_data for Booran Cheltenham, Cranbourne Hyundai, South Morang Hyundai, South Morang Kia and Berwick MG Hyundai, applying approved ownership rules and preserving existing website data.",
   })
   @ApiResponse({
     status: 201,

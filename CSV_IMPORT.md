@@ -1,48 +1,75 @@
-# Scoped attachment CSV import
+# Inventory CSV sync
 
-Run from `inventory-tracker-backend`:
+The existing `scripts/ingest.ts` entry point now imports all five rooftops from the workspace `csv_data` directory.
+
+## Commands
 
 ```sh
-npm run ingest -- --validate-only  # Parse and validate CSVs without connecting to MongoDB
-npm run ingest -- --dry-run        # Preview inserts/updates against MongoDB, no writes
-npm run ingest                    # Apply all changes in one MongoDB transaction
-# After reviewing protected stock conflicts, explicitly skip them:
-npm run ingest -- --dry-run --skip-protected-conflicts
-npm run ingest -- --skip-protected-conflicts
+cd /Users/mac/Desktop/projects/inventory-tracker/inventory-tracker-backend
+
+# Parse and validate CSVs without connecting to MongoDB
+npm run sync-data -- --validate-only
+
+# Preview inserts, updates and transfers without writing
+npm run sync-data -- --dry-run
+
+# Apply the sync in one MongoDB transaction
+npm run sync-data
 ```
 
-`npm run sync` and `npm run sync-data` use the same importer. Re-running updates matching stock numbers rather than creating duplicate vehicles. The existing manual feed API also uses this importer. This provides an unattended CLI; no recurring job is installed.
+`npm run sync` and `npm run ingest` are aliases for the same script. Re-running updates matching stock numbers without duplicating vehicles. No recurring job is installed.
 
-## Inputs and scope
+The backend `.env` or environment must supply `MONGODB_URI`. MongoDB Atlas or a replica set is required for the transaction. Parsing, validation and preparation run before the transaction; vehicle revisions are checked inside it before any writes. If inventory changes while preparing, the import aborts and can be run again. Recommendation cleanup is grouped to keep the transaction short. The script does not change database indexes.
 
-The default input is the workspace `attachments` directory (also supports a backend-local `attachments` directory). Override with `--dir /absolute/path/to/csvs` or `CSV_IMPORT_DIR`. For deployed APIs, make those files available on the server and configure `CSV_IMPORT_DIR`; missing files fail without writes. The old `csv_data` directory is never used by this importer.
+## Files and rooftop mapping
 
-Only these exact filename prefixes are accepted:
-
-| Prefix | Database rooftop ID |
+| CSV filename prefix | Database rooftop ID |
 | --- | --- |
 | `01_BooranCheltenham_` | `boorancheltenham` |
 | `20_CranbourneHyundai_` | `cranbournehyundai` |
 | `40_SouthMorangHyundai_` | `southmoranghyundai` |
+| `70_SouthMorangKIA_` | `southmorangkia` |
+| `90_BerwickMG_Hyundai_` | `berwickmg` |
 
-All makes in each selected rooftop's files are imported. Filenames end in `_<MAKE>_New.csv` or `_<MAKE>_Used.csv`. Other rooftop files are ignored and listed. Each selected rooftop must have at least one valid row. Locations such as `HYDB` describe a vehicle's location; they never change its rooftop ownership.
+Filenames end in `_<MAKE>_New.csv` or `_<MAKE>_Used.csv`. All makes in the five rooftops are included. Other filename prefixes are ignored and listed. All five rooftops must contain valid rows before any write. The filename determines ownership; `loc` is a location field and does not determine rooftop ownership.
 
-The backend `.env` or environment must supply `MONGODB_URI`. MongoDB Atlas or a replica set is required for atomic transactions. The script does not create or replace database indexes. Existing unique stock-number indexes remain in effect. Any parsing, validation, ownership or transaction error exits nonzero. A stock number already owned by a rooftop outside the three selected rooftops aborts the entire import. Transfers between the three selected rooftops follow the CSV filenames and are reported in the summary. `--skip-protected-conflicts` explicitly excludes protected stocks and reports each one; the default is to abort.
+The summary prints the resolved input directory. Override it with `--dir /absolute/path/to/csvs` or `CSV_IMPORT_DIR`:
+
+```sh
+npm run sync-data -- --dir ../csv_data --dry-run
+```
+
+The importer never silently falls back to `attachments`. Deployed APIs must have the CSV directory and `csv-import-policy.json` available alongside the backend; configure `CSV_IMPORT_DIR` as needed. The manual feed API uses the same importer and policy.
+
+## Approved duplicate and transfer policy
+
+`csv-import-policy.json` records the user's December 1, 2026 decisions:
+
+- Stock `C358222`: use the Cranbourne Hyundai row instead of the duplicate Berwick row.
+- Stock `320482148`: use the South Morang Hyundai row instead of the duplicate Berwick row.
+- Transfer exactly the 84 listed stocks from `bydsouthmorang` to the destination rooftop specified for each stock in the policy.
+
+Duplicate stock numbers without an unambiguous policy entry stop the import. External transfers require an exact match of stock number, source rooftop and destination rooftop. Other out-of-scope ownership conflicts stop the import before writing. The policy remains safe to reuse after a transfer: a stock already at its target rooftop is updated in place. No extra duplicate vehicle documents are created.
+
+After reviewing other protected conflicts, they can be skipped explicitly:
+
+```sh
+npm run sync-data -- --dry-run --skip-protected-conflicts
+npm run sync-data -- --skip-protected-conflicts
+```
 
 ## Update behavior
 
-- Upserts vehicle data for the three selected rooftops only. Vehicles absent from these CSVs are retained and counted in the summary; omission does not imply a sale or deletion.
-- Leaves Berwick MG Hyundai, South Morang Kia and any other rooftop's vehicles, actions and rooftop documents unchanged. Group dashboard totals naturally reflect imported data.
-- Preserves existing rooftop configuration; seeds a selected rooftop from the backend's definitions only when missing.
-- Preserves VINs, website prices, photos, listing data, recon/extras and floorplan values. New vehicles use schema defaults for fields not in the CSVs; website prices/photos are not fabricated.
-- Follows the backend's existing mapping of CSV `list price` to `vehicleCost`; total stock cost includes existing recon/extras. Blank prices default to zero and are counted as warnings.
-- Uses the second `age` column when populated, otherwise the first. Blank ages default to zero with a warning. Stock `*O` suffixes are removed. Blank locations use the filename branch code.
-- Converts two-digit used vehicle years, including `00` to 2000. Missing new vehicle years use `MYxx` from the description/carline, then the import year with a warning. Blank models fall back to description/make with a warning.
-- Repairs the recognizable Pentana `20<CR>" PACK` inch-quote export defect in memory and reports it. The source CSVs are not edited. Other structural CSV errors abort.
-- Recalculates metrics and refreshes recommendations only for imported stock. Existing action workflow status is retained; stale open recommendations are removed for imported stocks only. Exited/on-order/in-transit/production vehicles receive no retail merchandising task.
-- Appends a feed log with counts and warnings; this is an import audit record, not a change to another rooftop.
+- Upserts imported vehicles; existing vehicles absent from the CSVs are retained and counted, not deleted or inferred sold.
+- Preserves existing rooftop configuration. Only missing selected rooftop documents are seeded.
+- Preserves existing VINs, website prices, photos, listing data, recon/extras and floorplan values. New vehicles use schema defaults for fields absent from the CSVs; prices and photos are not simulated.
+- Maps CSV `list price` to the backend's `vehicleCost` field. Total stock cost includes existing recon/extras. Blank prices and ages default to zero and are reported as warnings.
+- Handles duplicate `age` headers, on-order stock suffixes, two-digit years, and the known Pentana carriage-return inch-quote defect. Source CSV files are not modified. Missing years use `MYxx` when available, then the import year with a warning.
+- Recalculates metrics and refreshes open recommendations for imported stocks. Handled action history is retained. Open recommendations at an approved transfer's former rooftop are refreshed only for that transferred stock.
+- Leaves unrelated vehicle and action records unchanged, including the remaining BYD South Morang inventory.
+- Appends a feed log with source rows, reconciled rows, duplicate resolutions, transfers and warnings.
 
-Schema additions: `PRODUCTION` vehicle status and `CSV_AUTOMATED_SYNC` feed type. The frontend status dropdown includes `PRODUCTION`/`CHANGING` and no longer displays stale hardcoded counts.
+The current CSV columns and statuses already fit the vehicle schema and frontend. Existing `PRODUCTION`/`CHANGING` filters remain available, and rooftop selectors load their data dynamically. No additional schema migration or frontend change is required for this sync.
 
 ## Checks
 
@@ -51,29 +78,24 @@ npm run build
 npm run test:import
 ```
 
-The import tests cover ownership isolation, duplicate stocks, duplicate age columns, quoted descriptions, the Pentana quote defect, unsupported statuses, malformed numbers/rows, and missing rooftop files. Build the frontend separately with `npm run build` from `inventory_tracker_frontend`.
+Tests cover input-directory resolution, ownership isolation, exact external-transfer approvals, duplicate ownership decisions, malformed CSVs/numbers/statuses, duplicate age headers, missing rooftop files, stale import plans, and grouped action cleanup.
 
-## Current attachment conflicts
+Local pre-import backups and verification reports are saved under the git-ignored `import-backups/` directory when performing the verified database import. The ordinary sync command runs the importer directly; take a backup separately when needed.
 
-The current 67 attachment CSVs contain 1,921 vehicle rows: 1,142 Booran Cheltenham, 499 Cranbourne Hyundai and 280 South Morang Hyundai. Database inspection found these four conflicts with protected rooftops:
+## Previous import
 
-| Stock | Existing protected rooftop | CSV rooftop |
-| --- | --- | --- |
-| `372291` | South Morang Kia | Booran Cheltenham |
-| `C264962` | South Morang Kia | Booran Cheltenham |
-| `CM21491` | South Morang Kia | Cranbourne Hyundai |
-| `C245177` | Berwick MG Hyundai | Cranbourne Hyundai |
+On November 25, 2026, the earlier attachment import updated only three rooftops, skipped four protected conflicts, inserted 618 vehicles and updated 1,299 vehicles. The December 1 request explicitly expands the sync to all five rooftops and approves the external BYD transfers listed in the policy.
 
-The default import stops with no writes. After deciding to exclude these conflicts, use `--skip-protected-conflicts` to import the other 1,917 rows while preserving the existing protected records. No conflicting vehicle is reassigned or duplicated.
+## Applied sync — December 1, 2026
 
-## Applied import — November 25, 2026
+The existing script processed 124 CSV files with 3,182 source rows and synced 3,180 unique vehicles after applying the two approved duplicate-stock decisions. It inserted 712 vehicles and updated 2,468, including 15 transfers among the five selected rooftops and the 84 approved BYD South Morang transfers. The 1,695 existing vehicles absent from these CSVs were retained.
 
-The approved import skipped the four protected stock conflicts and committed 1,917 rows:
+The pre-import backup is `import-backups/before-2026-12-01T11-17-37-934Z.ejson`. Backend build and all 12 import safety tests pass.
 
-| Rooftop | Imported rows |
-| --- | ---: |
-| Booran Cheltenham | 1,140 |
-| Cranbourne Hyundai | 497 |
-| South Morang Hyundai | 280 |
+## Verification and background calculations
 
-The run inserted 618 vehicles and updated 1,299 existing vehicles, including five transfers within the three selected rooftops. The 958 existing vehicles absent from the attachment CSVs were retained. The pre-import backup and local verification output are stored under the git-ignored `import-backups/` directory.
+The December 1 verification checked all 3,180 vehicles' CSV ownership, status, specifications and costs, plus their imported `dateInStock` age anchors. Existing website values and supplied recon/extras values were preserved. Unrelated inventory business fields, handled action statuses and rooftop configuration were also checked.
+
+A separate existing background worker refreshed `engagementSummary`, `holdingCostBreakdown`, displayed age metrics and action timestamps while verification ran. Its older calculation snapshot overwrote some displayed `daysInStock` values after the import committed. Entire-document checksums therefore differ, and displayed age metrics cannot be certified as an exact CSV match while that worker is active. The imported stock-age dates and other CSV fields match the source. Fixing that worker's stale-snapshot writes requires changes to the worker implementation, which is not present in this local backend.
+
+The detailed report is `import-backups/verification-2026-12-01-csv-sync.json`; the captured post-import snapshot is `import-backups/after-2026-12-01T11-30-09-082Z.ejson`.

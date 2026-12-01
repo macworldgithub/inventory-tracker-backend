@@ -70,6 +70,20 @@ export const SEED_ROOFTOPS: SeedRooftop[] = [
     pentanaSourceSystem: 'eraPower',
     websiteUrl: 'https://www.berwickmg.com.au'
   },
+  {
+    rooftopId: 'southmorangkia',
+    name: 'South Morang Kia',
+    location: 'South Morang, VIC',
+    franchise: 'Kia',
+    clusterId: 'cluster-hyundai-metro',
+    clusterName: 'Booran Hyundai Metro Cluster',
+    pentanaBranchCodes: ['70', 'SMKIA', 'KIA'],
+    generalManager: 'Nathan Cole',
+    dealerPrincipal: 'David Booran',
+    dailyHoldingCostRate: 0.0003,
+    pentanaSourceSystem: 'eraPower',
+    websiteUrl: 'https://www.southmorangkia.com.au'
+  },
 ];
 
 // Location codes that indicate the vehicle is in transit / on order (not physically at the dealership)

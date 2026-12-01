@@ -16,6 +16,8 @@ const SOURCES = [
   { prefix: '01_BooranCheltenham_', rooftopId: 'boorancheltenham' },
   { prefix: '20_CranbourneHyundai_', rooftopId: 'cranbournehyundai' },
   { prefix: '40_SouthMorangHyundai_', rooftopId: 'southmoranghyundai' },
+  { prefix: '70_SouthMorangKIA_', rooftopId: 'southmorangkia' },
+  { prefix: '90_BerwickMG_Hyundai_', rooftopId: 'berwickmg' },
 ] as const;
 export const IMPORT_ROOFTOP_IDS: string[] = SOURCES.map(source => source.rooftopId);
 const DAY_MS = 86400000;
@@ -25,23 +27,57 @@ export type CsvVehicle = Pick<Vehicle,
   'colour' | 'rego' | 'odometer' | 'year' | 'status' | 'branchCode' | 'destLoc' |
   'dealNumber' | 'hasOpenRoPo' | 'category' | 'vehicleCost' | 'daysInStock'>;
 
-function defaultCsvDirectory() {
-  if (process.env.CSV_IMPORT_DIR) return process.env.CSV_IMPORT_DIR;
+export function resolveCsvDirectory(
+  cwd = process.cwd(),
+  configuredDirectory = process.env.CSV_IMPORT_DIR,
+  moduleDirectory = __dirname,
+) {
+  if (configuredDirectory) return path.resolve(cwd, configuredDirectory);
   const candidates = [
-    path.resolve(process.cwd(), 'attachments'),
-    path.resolve(process.cwd(), '../attachments'),
-    path.resolve(__dirname, '../../../../attachments'),
-    path.resolve(__dirname, '../../../../../attachments'),
+    path.resolve(cwd, 'csv_data'),
+    path.resolve(cwd, '../csv_data'),
+    path.resolve(moduleDirectory, '../../../../csv_data'),
+    path.resolve(moduleDirectory, '../../../../../csv_data'),
   ];
   return candidates.find(directory => fs.existsSync(directory)) || candidates[0];
+}
+
+export interface ApprovedTransfer {
+  fromRooftopId: string;
+  toRooftopId: string;
+}
+export interface ImportPolicy {
+  stockOwners: Record<string, string>;
+  allowedTransfers: Record<string, ApprovedTransfer>;
+}
+export function loadImportPolicy(): ImportPolicy {
+  const candidates = [
+    path.resolve(__dirname, '../../../csv-import-policy.json'),
+    path.resolve(__dirname, '../../../../csv-import-policy.json'),
+  ];
+  const filename = candidates.find(candidate => fs.existsSync(candidate));
+  if (!filename) return { stockOwners: {}, allowedTransfers: {} };
+  const policy = JSON.parse(fs.readFileSync(filename, 'utf8'));
+  const owners = policy?.stockOwners;
+  const transfers = policy?.allowedTransfers;
+  if (!owners || Array.isArray(owners) || typeof owners !== 'object' ||
+      Object.values(owners).some(id => typeof id !== 'string' || !IMPORT_ROOFTOP_IDS.includes(id)) ||
+      !transfers || Array.isArray(transfers) || typeof transfers !== 'object' ||
+      Object.values(transfers).some((transfer: any) => !transfer || typeof transfer.fromRooftopId !== 'string' || !transfer.fromRooftopId || !IMPORT_ROOFTOP_IDS.includes(transfer.toRooftopId))) {
+    throw new Error(`Invalid import policy in ${filename}`);
+  }
+  return policy;
 }
 
 export interface CsvInventory {
   directory: string;
   records: CsvVehicle[];
   summary: {
+    directory: string;
     files: number;
     rows: number;
+    inputRows: number;
+    duplicateResolutions: { stockNumber: string; keptRooftopId: string; discardedRooftopIds: string[] }[];
     byRooftop: Record<string, number>;
     ignoredFiles: string[];
     warnings: Record<string, number>;
@@ -71,13 +107,13 @@ function numberValue(raw: string, label: string, integer = false): number {
   return value;
 }
 
-export async function loadCsvInventory(directory = defaultCsvDirectory()): Promise<CsvInventory> {
+export async function loadCsvInventory(directory = resolveCsvDirectory(), stockOwners = loadImportPolicy().stockOwners): Promise<CsvInventory> {
   directory = path.resolve(directory);
   const files = (await fs.promises.readdir(directory)).filter(file => /\.csv$/i.test(file)).sort();
   const records: CsvVehicle[] = [];
-  const seen = new Map<string, string>();
+
   const summary: CsvInventory['summary'] = {
-    files: 0, rows: 0, byRooftop: Object.fromEntries(IMPORT_ROOFTOP_IDS.map(id => [id, 0])),
+    directory, files: 0, rows: 0, inputRows: 0, duplicateResolutions: [], byRooftop: Object.fromEntries(IMPORT_ROOFTOP_IDS.map(id => [id, 0])),
     ignoredFiles: [], warnings: {},
   };
   const warn = (key: string) => summary.warnings[key] = (summary.warnings[key] || 0) + 1;
@@ -119,8 +155,6 @@ export async function loadCsvInventory(directory = defaultCsvDirectory()): Promi
           if (headerError) throw headerError;
           const stockNumber = row[isNew ? 'stock#' : 'stock no'].replace(/\*O$/i, '').trim();
           if (!stockNumber) throw new Error('Missing stock number');
-          if (seen.has(stockNumber)) throw new Error(`Duplicate stock ${stockNumber}; first seen in ${seen.get(stockNumber)}`);
-          seen.set(stockNumber, `${filename}:${rowNumber}`);
           const ageRaw = row.age_2 || row.age_1 || '';
           if (!ageRaw) warn('missingAgeDefaultedToZero');
           const age = Math.max(0, numberValue(ageRaw, 'age', true));
@@ -160,23 +194,43 @@ export async function loadCsvInventory(directory = defaultCsvDirectory()): Promi
     if (!ageColumns) throw new Error(`${filename}: Missing CSV headers`);
     summary.files++;
   }
-  for (const id of IMPORT_ROOFTOP_IDS) {
-    if (!summary.byRooftop[id]) throw new Error(`No vehicle rows for ${id}; all three rooftops must be present. No data written.`);
+  summary.inputRows = records.length;
+  const groups = new Map<string, CsvVehicle[]>();
+  for (const record of records) groups.set(record.stockNumber, [...(groups.get(record.stockNumber) || []), record]);
+  const selected: CsvVehicle[] = [];
+  for (const [stockNumber, group] of groups) {
+    if (group.length === 1) { selected.push(group[0]); continue; }
+    const preferredOwner = stockOwners[stockNumber];
+    const matches = group.filter(record => record.rooftopId === preferredOwner);
+    if (!preferredOwner || matches.length !== 1) {
+      throw new Error(`Duplicate stock ${stockNumber} in rooftops ${group.map(record => record.rooftopId).join(', ')}. Resolve its owner in csv-import-policy.json before importing. No data written.`);
+    }
+    selected.push(matches[0]);
+    summary.duplicateResolutions.push({ stockNumber, keptRooftopId: preferredOwner, discardedRooftopIds: group.filter(record => record !== matches[0]).map(record => record.rooftopId) });
   }
-  summary.rows = records.length;
-  return { directory, records, summary };
+  summary.byRooftop = Object.fromEntries(IMPORT_ROOFTOP_IDS.map(id => [id, selected.filter(record => record.rooftopId === id).length]));
+  for (const id of IMPORT_ROOFTOP_IDS) {
+    if (!summary.byRooftop[id]) throw new Error(`No vehicle rows for ${id}; all five rooftops must be present. No data written.`);
+  }
+  summary.rows = selected.length;
+  return { directory, records: selected, summary };
 }
 
 export function assertOwnership(records: Record<string, any>[], existing: Record<string, any>[]) {
   selectImportRecords(records as CsvVehicle[], existing);
 }
 
-export function selectImportRecords(records: CsvVehicle[], existing: Record<string, any>[], skipProtectedConflicts = false) {
+export function selectImportRecords(records: CsvVehicle[], existing: Record<string, any>[], skipProtectedConflicts = false, allowedTransfers = loadImportPolicy().allowedTransfers) {
   for (const record of records) {
     if (!IMPORT_ROOFTOP_IDS.includes(record.rooftopId)) throw new Error(`Rooftop outside import scope: ${record.rooftopId}`);
   }
   const incoming = new Map(records.map(record => [record.stockNumber, record]));
-  const conflicts = existing.filter(vehicle => incoming.has(vehicle.stockNumber) && !IMPORT_ROOFTOP_IDS.includes(vehicle.rooftopId))
+  const conflicts = existing.filter(vehicle => {
+    const target = incoming.get(vehicle.stockNumber);
+    if (!target || IMPORT_ROOFTOP_IDS.includes(vehicle.rooftopId)) return false;
+    const approval = allowedTransfers[vehicle.stockNumber];
+    return !approval || approval.fromRooftopId !== vehicle.rooftopId || approval.toRooftopId !== target.rooftopId;
+  })
     .map(vehicle => ({ stockNumber: vehicle.stockNumber, existingRooftopId: vehicle.rooftopId, csvRooftopId: incoming.get(vehicle.stockNumber).rooftopId }));
   if (conflicts.length && !skipProtectedConflicts) {
     throw new Error(`Stocks belong to protected rooftops: ${JSON.stringify(conflicts)}. No data written. Review before using --skip-protected-conflicts.`);
@@ -208,91 +262,119 @@ export function buildVehicle(record: CsvVehicle, rooftop: any, existing: any = {
   };
 }
 
+export function buildActionDeletes(docs: Record<string, any>[], existingByStock: Map<string, any>) {
+  const groups = new Map<string, { rooftopId: string; action: string; source: string; stocks: string[] }>();
+  for (const doc of docs) {
+    const previous = existingByStock.get(doc.stockNumber)?.rooftopId;
+    const source = previous && !IMPORT_ROOFTOP_IDS.includes(previous) ? previous : '';
+    const key = JSON.stringify([doc.rooftopId, doc.recommendedAction, source]);
+    if (!groups.has(key)) groups.set(key, { rooftopId: doc.rooftopId, action: doc.recommendedAction, source, stocks: [] });
+    groups.get(key).stocks.push(doc.stockNumber);
+  }
+  return [...groups.values()].map(group => ({ deleteMany: { filter: {
+    rooftopId: { $in: group.source ? [...IMPORT_ROOFTOP_IDS, group.source] : IMPORT_ROOFTOP_IDS },
+    stockNumber: { $in: group.stocks }, status: 'open',
+    ...(group.action !== 'NONE' ? { $or: [{ rooftopId: { $ne: group.rooftopId } }, { actionType: { $ne: group.action } }] } : {}),
+  } } }));
+}
+
+export function assertInventoryUnchanged(expected: Record<string, any>[], current: Record<string, any>[]) {
+  const byStock = new Map(expected.map(vehicle => [vehicle.stockNumber, vehicle]));
+  const revision = (vehicle: any) => JSON.stringify([String(vehicle._id), vehicle.rooftopId, vehicle.updatedAt ? new Date(vehicle.updatedAt).getTime() : null]);
+  if (current.length !== expected.length || current.some(vehicle => !byStock.has(vehicle.stockNumber) || revision(vehicle) !== revision(byStock.get(vehicle.stockNumber)))) {
+    throw new Error('Inventory changed while preparing the import; run sync again. No data written.');
+  }
+}
+
 export async function importCsvInventory(models: ImportModels, input: CsvInventory, options: { dryRun?: boolean; skipProtectedConflicts?: boolean } = {}) {
   const started = Date.now();
   const { vehicle, rooftop, action, feedLog } = models;
   const inputStocks = input.records.map(record => record.stockNumber);
-  const execute = async (session?: any) => {
-    const matched = await vehicle.find({ stockNumber: { $in: inputStocks } }).select({
-      stockNumber: 1, rooftopId: 1, status: 1, postedRecon: 1, extras: 1,
-      advertisedPrice: 1, photos: { $slice: 1 }, expectedReadyDate: 1, vin: 1, vehicleCost: 1,
-    }).session(session || null).lean();
-    const selection = selectImportRecords(input.records, matched, options.skipProtectedConflicts);
-    const records = selection.records;
-    const stocks = records.map(record => record.stockNumber);
-    const existing = matched.filter((v: any) => IMPORT_ROOFTOP_IDS.includes(v.rooftopId));
-    const existingByStock = new Map(existing.map((v: any) => [v.stockNumber, v]));
-    const rooftops = await rooftop.find({ rooftopId: { $in: IMPORT_ROOFTOP_IDS } }).session(session || null).lean();
-    const rooftopById = new Map(rooftops.map((r: any) => [r.rooftopId, r]));
-    const absentFromCsv = await vehicle.countDocuments({ rooftopId: { $in: IMPORT_ROOFTOP_IDS }, stockNumber: { $nin: stocks } }).session(session || null);
-    const docs = records.map(record => buildVehicle(record, rooftopById.get(record.rooftopId) || SEED_ROOFTOPS.find(r => r.rooftopId === record.rooftopId), existingByStock.get(record.stockNumber)));
-    // Validate every document before the first write; bulk update validators aren't sufficient.
-    for (const doc of docs) {
-      const complete = new vehicle({ ...existingByStock.get(doc.stockNumber), ...doc });
-      const error = complete.validateSync();
-      if (error) throw error;
-    }
-    const incomingByStock = new Map(records.map(record => [record.stockNumber, record]));
-    const result = {
-      dryRun: !!options.dryRun, ...input.summary, inputRows: input.records.length, rows: docs.length,
-      skippedProtectedStocks: selection.conflicts,
-      importedByRooftop: Object.fromEntries(IMPORT_ROOFTOP_IDS.map(id => [id, docs.filter(doc => doc.rooftopId === id).length])),
-      inserted: stocks.length - existing.length, updated: existing.length,
-      transferredWithinScope: existing.filter((v: any) => incomingByStock.get(v.stockNumber)?.rooftopId !== v.rooftopId).length,
-      absentFromCsvRetained: absentFromCsv,
-    };
-    if (options.dryRun) return result;
+  const policy = loadImportPolicy();
+  const matched = await vehicle.find({ stockNumber: { $in: inputStocks } }).select({
+    stockNumber: 1, rooftopId: 1, updatedAt: 1, status: 1, postedRecon: 1, extras: 1,
+    advertisedPrice: 1, photos: { $slice: 1 }, expectedReadyDate: 1, vin: 1, vehicleCost: 1,
+  }).lean();
+  const selection = selectImportRecords(input.records, matched, options.skipProtectedConflicts, policy.allowedTransfers);
+  const records = selection.records;
+  const stocks = records.map(record => record.stockNumber);
+  const importStocks = new Set(stocks);
+  const existing = matched.filter((v: any) => importStocks.has(v.stockNumber));
+  const existingByStock = new Map(existing.map((v: any) => [v.stockNumber, v]));
+  const rooftops = await rooftop.find({ rooftopId: { $in: IMPORT_ROOFTOP_IDS } }).lean();
+  const rooftopById = new Map(rooftops.map((r: any) => [r.rooftopId, r]));
+  const absentFromCsv = await vehicle.countDocuments({ rooftopId: { $in: IMPORT_ROOFTOP_IDS }, stockNumber: { $nin: stocks } });
+  const docs = records.map(record => buildVehicle(record, rooftopById.get(record.rooftopId) || SEED_ROOFTOPS.find(r => r.rooftopId === record.rooftopId), existingByStock.get(record.stockNumber)));
+  // Validate every document before the first write; bulk update validators aren't sufficient.
+  for (const doc of docs) {
+    const complete = new vehicle({ ...existingByStock.get(doc.stockNumber), ...doc });
+    const error = complete.validateSync();
+    if (error) throw error;
+  }
+  const incomingByStock = new Map(records.map(record => [record.stockNumber, record]));
+  const result = {
+    dryRun: !!options.dryRun, ...input.summary, inputRows: input.summary.inputRows, rows: docs.length,
+    skippedProtectedStocks: selection.conflicts,
+    importedByRooftop: Object.fromEntries(IMPORT_ROOFTOP_IDS.map(id => [id, docs.filter(doc => doc.rooftopId === id).length])),
+    inserted: stocks.length - existing.length, updated: existing.length,
+    transferredWithinScope: existing.filter((v: any) => IMPORT_ROOFTOP_IDS.includes(v.rooftopId) && incomingByStock.get(v.stockNumber)?.rooftopId !== v.rooftopId).length,
+    transferredFromOtherRooftops: existing.filter((v: any) => !IMPORT_ROOFTOP_IDS.includes(v.rooftopId)).length,
+    absentFromCsvRetained: absentFromCsv,
+  };
+  if (options.dryRun) return result;
 
+  const now = new Date();
+  const modelCounts = await vehicle.aggregate([
+    { $match: { stockNumber: { $nin: stocks } } },
+    { $group: { _id: { make: '$make', model: '$model' }, count: { $sum: 1 } } },
+  ]);
+  const counts = new Map(modelCounts.map(group => [JSON.stringify([group._id.make, group._id.model]), group.count]));
+  for (const doc of docs) {
+    const key = JSON.stringify([doc.make, doc.model]); counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  // Only refresh imported stocks' open recommendations; retain handled action history.
+  const deleteActionOps = buildActionDeletes(docs, existingByStock);
+  const upsertActionOps: any[] = [];
+  for (const doc of docs) {
+    if (doc.recommendedAction === 'NONE') continue;
+    upsertActionOps.push({ updateOne: { filter: { rooftopId: doc.rooftopId, stockNumber: doc.stockNumber, actionType: doc.recommendedAction }, update: {
+      $set: {
+        vin: existingByStock.get(doc.stockNumber)?.vin || doc.stockNumber, vehicleTitle: `${doc.year} ${doc.make} ${doc.model}`,
+        rooftopName: doc.rooftopName, reason: doc.actionReason, targetRooftopName: doc.recommendedTransferTarget,
+        priority: ['PRICE', 'WHOLESALE'].includes(doc.recommendedAction) ? 'high' : doc.recommendedAction === 'HOLD' ? 'low' : 'medium',
+        impactMetric: doc.recommendedAction === 'WHOLESALE' ? `Free up $${doc.totalStockCost.toLocaleString()} capital` : 'Capital and readiness optimization',
+      }, $setOnInsert: { status: 'open' },
+    }, upsert: true } });
+  }
+  // Ordered MongoDB bulks start a new wire batch whenever operation type changes.
+  // Group deletes and upserts to avoid thousands of round trips inside the transaction.
+  const actionOps = [...deleteActionOps, ...upsertActionOps];
+  // Prepare the large import outside the transaction; verify revisions before writes.
+  // Any concurrent change after this check is also protected by MongoDB write conflicts.
+  const execute = async (session: any) => {
+    const current = await vehicle.find({ stockNumber: { $in: stocks } })
+      .select('stockNumber rooftopId updatedAt').session(session).lean();
+    assertInventoryUnchanged(existing, current);
     for (const id of IMPORT_ROOFTOP_IDS) {
       const definition = SEED_ROOFTOPS.find(r => r.rooftopId === id);
       await rooftop.updateOne({ rooftopId: id }, { $setOnInsert: definition }, { upsert: true, session });
-    }
-    const now = new Date();
-    const modelCounts = await vehicle.aggregate([
-      { $match: { stockNumber: { $nin: stocks } } },
-      { $group: { _id: { make: '$make', model: '$model' }, count: { $sum: 1 } } },
-    ]).session(session);
-    const counts = new Map(modelCounts.map(group => [JSON.stringify([group._id.make, group._id.model]), group.count]));
-    for (const doc of docs) {
-      const key = JSON.stringify([doc.make, doc.model]); counts.set(key, (counts.get(key) || 0) + 1);
     }
     await vehicle.bulkWrite(docs.map(doc => ({ updateOne: {
       filter: { stockNumber: doc.stockNumber, rooftopId: existingByStock.get(doc.stockNumber)?.rooftopId || doc.rooftopId },
       update: { $set: { ...doc, sisterUnitsInGroup: counts.get(JSON.stringify([doc.make, doc.model])) - 1 }, $setOnInsert: { createdAt: now } },
       upsert: true,
     } })), { session, ordered: true });
-    // Only refresh imported stocks' open recommendations; retain handled action history.
-    const deleteActionOps: any[] = [];
-    const upsertActionOps: any[] = [];
-    for (const doc of docs) {
-      deleteActionOps.push({ deleteMany: { filter: { rooftopId: { $in: IMPORT_ROOFTOP_IDS }, stockNumber: doc.stockNumber, status: 'open',
-        ...(doc.recommendedAction !== 'NONE' ? { $or: [{ rooftopId: { $ne: doc.rooftopId } }, { actionType: { $ne: doc.recommendedAction } }] } : {}),
-      } } });
-      if (doc.recommendedAction === 'NONE') continue;
-      upsertActionOps.push({ updateOne: { filter: { rooftopId: doc.rooftopId, stockNumber: doc.stockNumber, actionType: doc.recommendedAction }, update: {
-        $set: {
-          vin: existingByStock.get(doc.stockNumber)?.vin || doc.stockNumber, vehicleTitle: `${doc.year} ${doc.make} ${doc.model}`,
-          rooftopName: doc.rooftopName, reason: doc.actionReason, targetRooftopName: doc.recommendedTransferTarget,
-          priority: ['PRICE', 'WHOLESALE'].includes(doc.recommendedAction) ? 'high' : doc.recommendedAction === 'HOLD' ? 'low' : 'medium',
-          impactMetric: doc.recommendedAction === 'WHOLESALE' ? `Free up $${doc.totalStockCost.toLocaleString()} capital` : 'Capital and readiness optimization',
-        }, $setOnInsert: { status: 'open' },
-      }, upsert: true } });
-    }
-    // Ordered MongoDB bulks start a new wire batch whenever operation type changes.
-    // Group deletes and upserts to avoid thousands of round trips inside the transaction.
-    const actionOps = [...deleteActionOps, ...upsertActionOps];
     if (actionOps.length) await action.bulkWrite(actionOps, { session, ordered: true });
     await feedLog.create([{
       feedType: 'CSV_AUTOMATED_SYNC', scheduledWindow: 'On-demand CSV import', status: selection.conflicts.length ? 'WARNING' : 'SUCCESS',
-      totalPentanaRows: input.records.length, totalWebsiteRows: 0, reconciledCount: docs.length, quarantinedCount: selection.conflicts.length,
+      totalPentanaRows: input.summary.inputRows, totalWebsiteRows: 0, reconciledCount: docs.length, quarantinedCount: selection.conflicts.length,
       newArrivalsCount: result.inserted, soldExitsCount: docs.filter(doc => doc.status === 'SOLD').length,
       priceChangesCount: docs.filter(doc => existingByStock.has(doc.stockNumber) && existingByStock.get(doc.stockNumber).vehicleCost !== doc.vehicleCost).length,
       durationMs: Date.now() - started,
-      notes: `Scoped CSV upsert for ${IMPORT_ROOFTOP_IDS.join(', ')}; ${input.summary.files} files; ${result.absentFromCsvRetained} absent records retained; ${selection.conflicts.length} protected stock conflicts skipped. Warnings: ${JSON.stringify(input.summary.warnings)}`,
+      notes: `Scoped CSV upsert for ${IMPORT_ROOFTOP_IDS.join(', ')}; ${input.summary.files} files; ${input.summary.duplicateResolutions.length} duplicate stock ownerships resolved; ${result.transferredFromOtherRooftops} approved external rooftop transfers; ${result.absentFromCsvRetained} absent records retained; ${selection.conflicts.length} protected stock conflicts skipped. Warnings: ${JSON.stringify(input.summary.warnings)}`,
     }], { session });
     return result;
   };
-  if (options.dryRun) return execute();
   // A replica set/Atlas transaction prevents a partial import and stock ownership races.
   return vehicle.db.transaction(session => execute(session));
 }
